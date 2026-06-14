@@ -1,0 +1,246 @@
+space = "default"
+graph = "ldbc_snb"
+
+format = "csv"
+delimiter = "|"
+header = true
+charset = "utf8"
+
+# Vertices
+
+[[vertices]]
+path = "static/place_0_0.csv"
+label = "Place"
+id = ["id"]
+properties = "*"
+
+[[vertices]]
+path = "static/organisation_0_0.csv"
+label = "Organisation"
+id = ["id"]
+properties = "*"
+
+[[vertices]]
+path = "static/tagclass_0_0.csv"
+label = "TagClass"
+id = ["id"]
+properties = "*"
+
+[[vertices]]
+path = "static/tag_0_0.csv"
+label = "Tag"
+id = ["id"]
+properties = "*"
+
+[[vertices]]
+path = "dynamic/person_0_0.csv"
+label = "Person"
+id = ["id"]
+properties = "*"
+
+[[vertices]]
+path = "dynamic/forum_0_0.csv"
+label = "Forum"
+id = ["id"]
+properties = "*"
+
+[[vertices]]
+path = "dynamic/post_0_0.csv"
+label = "Post"
+id = ["id"]
+properties = "*"
+
+[[vertices]]
+path = "dynamic/comment_0_0.csv"
+label = "Comment"
+id = ["id"]
+properties = "*"
+
+# Static edges. LDBC edge headers often normalize to duplicate names, so
+# endpoint columns use positional id mappings.
+
+[[edges]]
+path = "static/place_isPartOf_place_0_0.csv"
+label = "IS_PART_OF"
+columns = ["src", "dst"]
+src = { label = "Place", id = [{ index = 0, name = "id" }] }
+dst = { label = "Place", id = [{ index = 1, name = "id" }] }
+properties = "*"
+
+[[edges]]
+path = "static/organisation_isLocatedIn_place_0_0.csv"
+label = "IS_LOCATED_IN"
+columns = ["src", "dst"]
+src = { label = "Organisation", id = [{ index = 0, name = "id" }] }
+dst = { label = "Place", id = [{ index = 1, name = "id" }] }
+properties = "*"
+
+[[edges]]
+path = "static/tagclass_isSubclassOf_tagclass_0_0.csv"
+label = "IS_SUBCLASS_OF"
+columns = ["src", "dst"]
+src = { label = "TagClass", id = [{ index = 0, name = "id" }] }
+dst = { label = "TagClass", id = [{ index = 1, name = "id" }] }
+properties = "*"
+
+[[edges]]
+path = "static/tag_hasType_tagclass_0_0.csv"
+label = "HAS_TYPE"
+columns = ["src", "dst"]
+src = { label = "Tag", id = [{ index = 0, name = "id" }] }
+dst = { label = "TagClass", id = [{ index = 1, name = "id" }] }
+properties = "*"
+
+# Dynamic edges
+
+[[edges]]
+path = "dynamic/person_knows_person_0_0.csv"
+label = "KNOWS"
+columns = ["src", "dst", "creationDate"]
+src = { label = "Person", id = [{ index = 0, name = "id" }] }
+dst = { label = "Person", id = [{ index = 1, name = "id" }] }
+properties = "*"
+
+[[edges]]
+path = "dynamic/person_isLocatedIn_place_0_0.csv"
+label = "IS_LOCATED_IN"
+columns = ["src", "dst"]
+src = { label = "Person", id = [{ index = 0, name = "id" }] }
+dst = { label = "Place", id = [{ index = 1, name = "id" }] }
+properties = "*"
+
+[[edges]]
+path = "dynamic/person_studyAt_organisation_0_0.csv"
+label = "STUDY_AT"
+columns = ["src", "dst", "classYear"]
+src = { label = "Person", id = [{ index = 0, name = "id" }] }
+dst = { label = "Organisation", id = [{ index = 1, name = "id" }] }
+properties = "*"
+
+[[edges]]
+path = "dynamic/person_workAt_organisation_0_0.csv"
+label = "WORK_AT"
+columns = ["src", "dst", "workFrom"]
+src = { label = "Person", id = [{ index = 0, name = "id" }] }
+dst = { label = "Organisation", id = [{ index = 1, name = "id" }] }
+properties = "*"
+
+[[edges]]
+path = "dynamic/person_hasInterest_tag_0_0.csv"
+label = "HAS_INTEREST"
+columns = ["src", "dst"]
+src = { label = "Person", id = [{ index = 0, name = "id" }] }
+dst = { label = "Tag", id = [{ index = 1, name = "id" }] }
+properties = "*"
+
+[[edges]]
+path = "dynamic/person_likes_post_0_0.csv"
+label = "LIKES"
+columns = ["src", "dst", "creationDate"]
+src = { label = "Person", id = [{ index = 0, name = "id" }] }
+dst = { label = "Post", id = [{ index = 1, name = "id" }] }
+properties = "*"
+
+[[edges]]
+path = "dynamic/person_likes_comment_0_0.csv"
+label = "LIKES"
+columns = ["src", "dst", "creationDate"]
+src = { label = "Person", id = [{ index = 0, name = "id" }] }
+dst = { label = "Comment", id = [{ index = 1, name = "id" }] }
+properties = "*"
+
+[[edges]]
+path = "dynamic/forum_hasMember_person_0_0.csv"
+label = "HAS_MEMBER"
+columns = ["src", "dst", "joinDate"]
+src = { label = "Forum", id = [{ index = 0, name = "id" }] }
+dst = { label = "Person", id = [{ index = 1, name = "id" }] }
+properties = "*"
+
+[[edges]]
+path = "dynamic/forum_hasModerator_person_0_0.csv"
+label = "HAS_MODERATOR"
+columns = ["src", "dst"]
+src = { label = "Forum", id = [{ index = 0, name = "id" }] }
+dst = { label = "Person", id = [{ index = 1, name = "id" }] }
+properties = "*"
+
+[[edges]]
+path = "dynamic/forum_hasTag_tag_0_0.csv"
+label = "HAS_TAG"
+columns = ["src", "dst"]
+src = { label = "Forum", id = [{ index = 0, name = "id" }] }
+dst = { label = "Tag", id = [{ index = 1, name = "id" }] }
+properties = "*"
+
+[[edges]]
+path = "dynamic/forum_containerOf_post_0_0.csv"
+label = "CONTAINER_OF"
+columns = ["src", "dst"]
+src = { label = "Forum", id = [{ index = 0, name = "id" }] }
+dst = { label = "Post", id = [{ index = 1, name = "id" }] }
+properties = "*"
+
+[[edges]]
+path = "dynamic/post_hasCreator_person_0_0.csv"
+label = "HAS_CREATOR"
+columns = ["src", "dst"]
+src = { label = "Post", id = [{ index = 0, name = "id" }] }
+dst = { label = "Person", id = [{ index = 1, name = "id" }] }
+properties = "*"
+
+[[edges]]
+path = "dynamic/post_isLocatedIn_place_0_0.csv"
+label = "IS_LOCATED_IN"
+columns = ["src", "dst"]
+src = { label = "Post", id = [{ index = 0, name = "id" }] }
+dst = { label = "Place", id = [{ index = 1, name = "id" }] }
+properties = "*"
+
+[[edges]]
+path = "dynamic/post_hasTag_tag_0_0.csv"
+label = "HAS_TAG"
+columns = ["src", "dst"]
+src = { label = "Post", id = [{ index = 0, name = "id" }] }
+dst = { label = "Tag", id = [{ index = 1, name = "id" }] }
+properties = "*"
+
+[[edges]]
+path = "dynamic/comment_hasCreator_person_0_0.csv"
+label = "HAS_CREATOR"
+columns = ["src", "dst"]
+src = { label = "Comment", id = [{ index = 0, name = "id" }] }
+dst = { label = "Person", id = [{ index = 1, name = "id" }] }
+properties = "*"
+
+[[edges]]
+path = "dynamic/comment_isLocatedIn_place_0_0.csv"
+label = "IS_LOCATED_IN"
+columns = ["src", "dst"]
+src = { label = "Comment", id = [{ index = 0, name = "id" }] }
+dst = { label = "Place", id = [{ index = 1, name = "id" }] }
+properties = "*"
+
+[[edges]]
+path = "dynamic/comment_replyOf_post_0_0.csv"
+label = "REPLY_OF"
+columns = ["src", "dst"]
+src = { label = "Comment", id = [{ index = 0, name = "id" }] }
+dst = { label = "Post", id = [{ index = 1, name = "id" }] }
+properties = "*"
+
+[[edges]]
+path = "dynamic/comment_replyOf_comment_0_0.csv"
+label = "REPLY_OF"
+columns = ["src", "dst"]
+src = { label = "Comment", id = [{ index = 0, name = "id" }] }
+dst = { label = "Comment", id = [{ index = 1, name = "id" }] }
+properties = "*"
+
+[[edges]]
+path = "dynamic/comment_hasTag_tag_0_0.csv"
+label = "HAS_TAG"
+columns = ["src", "dst"]
+src = { label = "Comment", id = [{ index = 0, name = "id" }] }
+dst = { label = "Tag", id = [{ index = 1, name = "id" }] }
+properties = "*"

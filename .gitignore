@@ -1,0 +1,65 @@
+# ============================================================================
+# gdm-bench .gitignore
+# ============================================================================
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# uv
+.uv/
+
+# ruff
+.ruff_cache/
+
+# --- Environment ---
+.env
+.env.*
+
+# --- Data (LDBC generated data, too large for GitHub) ---
+data/
+docs/
+
+
+# --- Output (test results, generated k6 scripts) ---
+output/
+
+# --- Binaries ---
+tools/
+scripts/k6
+xk6-gdm/k6
+
+# --- SQLite database ---
+*.db
+
+# --- Generated report files ---
+report.html
+report.csv
+
+# --- Generated manifest (user-specific) ---
+manifest.toml
+
+# --- Go build artifacts ---
+xk6-gdm/go.sum
+xk6-util/go.sum
+
+# --- macOS ---
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# --- IDE ---
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# --- Internal reference (not for public release) ---
+参考信息-gdm连接/

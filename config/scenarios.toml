@@ -1,0 +1,326 @@
+# ============================================================================
+# LDBC SNB Interactive Benchmark Scenarios for GDM
+# ============================================================================
+# param_file: 相对于 LDBC_PARAM_FOLDER 环境变量的路径
+# param_cols: 参数列名列表，对应 param_file 中的列头
+# 特殊列: "endDate" 会自动计算为 startDate + durationDays * 86400000
+# ============================================================================
+
+# --- Complex Read Queries (IC1-IC14) ---
+
+[ldbc.ic1]
+cql = """MATCH (p:Person {id: $personId }), (friend:Person {firstName: $firstName })
+WHERE NOT p=friend
+WITH p, friend
+MATCH path = shortestPath((p)-[:KNOWS*1..3]-(friend))
+WITH min(length(path)) AS distance, friend
+ORDER BY distance ASC, friend.lastName ASC, toInteger(friend.id) ASC
+LIMIT 20
+MATCH (friend)-[:IS_LOCATED_IN]->(friendCity:Place)
+OPTIONAL MATCH (friend)-[studyAt:STUDY_AT]->(uni:Organisation)-[:IS_LOCATED_IN]->(uniCity:Place)
+WITH friend, collect(CASE uni.name WHEN null THEN null ELSE [uni.name, studyAt.classYear, uniCity.name] END) AS unis, friendCity, distance
+OPTIONAL MATCH (friend)-[workAt:WORK_AT]->(company:Organisation)-[:IS_LOCATED_IN]->(companyCountry:Place)
+WITH friend, collect(CASE company.name WHEN null THEN null ELSE [company.name, workAt.workFrom, companyCountry.name] END) AS companies, unis, friendCity, distance
+RETURN friend.id AS friendId, friend.lastName AS friendLastName, distance AS distanceFromPerson,
+    friend.birthday AS friendBirthday, friend.creationDate AS friendCreationDate,
+    friend.gender AS friendGender, friend.browserUsed AS friendBrowserUsed,
+    friend.locationIP AS friendLocationIp, friend.email AS friendEmails,
+    friend.language AS friendLanguages, friendCity.name AS friendCityName,
+    unis AS friendUniversities, companies AS friendCompanies
+ORDER BY distanceFromPerson ASC, friendLastName ASC, toInteger(friendId) ASC LIMIT 20"""
+param_file = "interactive_1_param.txt"
+param_cols = ["personId", "firstName"]
+vus = [10, 50, 100]
+rank = 10
+
+[ldbc.ic2]
+cql = """MATCH (:Person {id: $personId })-[:KNOWS]-(friend:Person)<-[:HAS_CREATOR]-(message)
+WHERE (message:Comment OR message:Post) AND message.creationDate <= $maxDate
+RETURN friend.id AS personId, friend.firstName AS personFirstName,
+    friend.lastName AS personLastName, message.id AS postOrCommentId,
+    coalesce(message.content,message.imageFile) AS postOrCommentContent,
+    message.creationDate AS postOrCommentCreationDate
+ORDER BY postOrCommentCreationDate DESC, toInteger(postOrCommentId) ASC LIMIT 20"""
+param_file = "interactive_2_param.txt"
+param_cols = ["personId", "maxDate"]
+vus = [10, 50, 100]
+rank = 20
+
+[ldbc.ic3]
+cql = """MATCH (countryX:Place {name: $countryXName }), (countryY:Place {name: $countryYName }),
+      (person:Person {id: $personId })
+WITH person, countryX, countryY
+LIMIT 1
+MATCH (city:Place)-[:IS_PART_OF]->(country:Place)
+WHERE country IN [countryX, countryY]
+WITH person, countryX, countryY, collect(city) AS cities
+MATCH (person)-[:KNOWS]-(mid:Person)-[:KNOWS]-(friend:Person)-[:IS_LOCATED_IN]->(city)
+WHERE NOT person=friend AND NOT city IN cities
+WITH DISTINCT friend, countryX, countryY
+MATCH (friend)<-[:HAS_CREATOR]-(message), (message)-[:IS_LOCATED_IN]->(country)
+WHERE $endDate > message.creationDate >= $startDate AND country IN [countryX, countryY]
+WITH friend, CASE WHEN country=countryX THEN 1 ELSE 0 END AS messageX,
+     CASE WHEN country=countryY THEN 1 ELSE 0 END AS messageY
+WITH friend, sum(messageX) AS xCount, sum(messageY) AS yCount
+WHERE xCount>0 AND yCount>0
+RETURN friend.id AS friendId, friend.firstName AS friendFirstName,
+    friend.lastName AS friendLastName, xCount, yCount, xCount + yCount AS xyCount
+ORDER BY xyCount DESC, friendId ASC LIMIT 20"""
+param_file = "interactive_3_param.txt"
+param_cols = ["personId", "startDate", "durationDays", "countryXName", "countryYName", "endDate"]
+vus = [10, 50, 100]
+rank = 30
+
+[ldbc.ic4]
+cql = """MATCH (person:Person {id: $personId })-[:KNOWS]-(friend:Person),
+      (friend)<-[:HAS_CREATOR]-(post:Post)-[:HAS_TAG]->(tag)
+WITH DISTINCT tag, post
+WITH tag,
+     CASE WHEN $startDate <= post.creationDate < $endDate THEN 1 ELSE 0 END AS valid,
+     CASE WHEN post.creationDate < $startDate THEN 1 ELSE 0 END AS inValid
+WITH tag, sum(valid) AS postCount, sum(inValid) AS inValidPostCount
+WHERE postCount>0 AND inValidPostCount=0
+RETURN tag.name AS tagName, postCount
+ORDER BY postCount DESC, tagName ASC LIMIT 10"""
+param_file = "interactive_4_param.txt"
+param_cols = ["personId", "startDate", "durationDays", "endDate"]
+vus = [10, 50, 100]
+rank = 40
+
+[ldbc.ic5]
+cql = """MATCH (person:Person { id: $personId })-[:KNOWS]-(mid:Person)-[:KNOWS]-(friend:Person)
+WHERE NOT person=friend
+WITH DISTINCT friend
+MATCH (friend)<-[membership:HAS_MEMBER]-(forum)
+WHERE membership.joinDate > $minDate
+WITH forum, collect(friend) AS friends
+OPTIONAL MATCH (friend)<-[:HAS_CREATOR]-(post)<-[:CONTAINER_OF]-(forum)
+WHERE friend IN friends
+WITH forum, count(post) AS postCount
+RETURN forum.title AS forumName, postCount
+ORDER BY postCount DESC, forum.id ASC LIMIT 20"""
+param_file = "interactive_5_param.txt"
+param_cols = ["personId", "minDate"]
+vus = [10, 50, 100]
+rank = 50
+
+[ldbc.ic6]
+cql = """MATCH (knownTag:Tag { name: $tagName })
+WITH knownTag.id as knownTagId
+MATCH (person:Person { id: $personId })-[:KNOWS]-(mid:Person)-[:KNOWS]-(friend:Person)
+WHERE NOT person=friend
+WITH knownTagId, collect(distinct friend) as friends
+UNWIND friends as f
+    MATCH (f)<-[:HAS_CREATOR]-(post:Post),
+          (post)-[:HAS_TAG]->(t:Tag{id: knownTagId}),
+          (post)-[:HAS_TAG]->(tag:Tag)
+    WHERE NOT t = tag
+    WITH tag.name as tagName, count(post) as postCount
+RETURN tagName, postCount
+ORDER BY postCount DESC, tagName ASC LIMIT 10"""
+param_file = "interactive_6_param.txt"
+param_cols = ["personId", "tagName"]
+vus = [10, 50, 100]
+rank = 60
+
+[ldbc.ic7]
+cql = """MATCH (person:Person {id: $personId})<-[:HAS_CREATOR]-(message)<-[like:LIKES]-(liker:Person)
+WITH liker, message, like.creationDate AS likeTime, person
+    ORDER BY likeTime DESC, toInteger(message.id) ASC
+    WITH liker, head(collect({msg: message, likeTime: likeTime})) AS latestLike, person
+RETURN liker.id AS personId, liker.firstName AS personFirstName,
+    liker.lastName AS personLastName, latestLike.likeTime AS likeCreationDate,
+    latestLike.msg.id AS commentOrPostId,
+    coalesce(latestLike.msg.content, latestLike.msg.imageFile) AS commentOrPostContent,
+    toInteger(floor(toFloat(
+        (duration.between(localdatetime(latestLike.msg.creationDate), localdatetime(latestLike.likeTime))).months * 43200
+        + (duration.between(localdatetime(latestLike.msg.creationDate), localdatetime(latestLike.likeTime))).days * 1440
+        + (duration.between(localdatetime(latestLike.msg.creationDate), localdatetime(latestLike.likeTime))).minutes
+    ) / 60.0)) AS minutesLatency,
+    not((liker)-[:KNOWS]-(person)) AS isNew
+ORDER BY likeCreationDate DESC, toInteger(personId) ASC LIMIT 20"""
+param_file = "interactive_7_param.txt"
+param_cols = ["personId"]
+vus = [10, 50, 100]
+rank = 70
+
+[ldbc.ic8]
+cql = """MATCH (start:Person {id: $personId})<-[:HAS_CREATOR]-(message)<-[:REPLY_OF]-(comment:Comment)-[:HAS_CREATOR]->(person:Person)
+RETURN person.id AS personId, person.firstName AS personFirstName,
+    person.lastName AS personLastName, comment.creationDate AS commentCreationDate,
+    comment.id AS commentId, comment.content AS commentContent
+ORDER BY commentCreationDate DESC, commentId ASC LIMIT 20"""
+param_file = "interactive_8_param.txt"
+param_cols = ["personId"]
+vus = [10, 50, 100]
+rank = 80
+
+[ldbc.ic9]
+cql = """MATCH (root:Person {id: $personId })-[:KNOWS]-(mid:Person)-[:KNOWS]-(friend:Person)
+WHERE NOT friend = root
+WITH collect(distinct friend) as friends
+UNWIND friends as friend
+    MATCH (friend)<-[:HAS_CREATOR]-(message)
+    WHERE message.creationDate < $maxDate
+RETURN friend.id AS personId, friend.firstName AS personFirstName,
+    friend.lastName AS personLastName, message.id AS commentOrPostId,
+    coalesce(message.content,message.imageFile) AS commentOrPostContent,
+    message.creationDate AS commentOrPostCreationDate
+ORDER BY commentOrPostCreationDate DESC, message.id ASC LIMIT 20"""
+param_file = "interactive_9_param.txt"
+param_cols = ["personId", "maxDate"]
+vus = [10, 50, 100]
+rank = 90
+
+[ldbc.ic10]
+cql = """MATCH (person:Person {id: $personId})-[:KNOWS]-(mid:Person)-[:KNOWS]-(friend:Person),
+       (friend)-[:IS_LOCATED_IN]->(city:Place)
+WHERE NOT friend=person AND NOT (friend)-[:KNOWS]-(person)
+WITH person, city, friend, date(friend.birthday) as birthday
+WHERE (birthday.month=$month AND birthday.day>=21) OR
+      (birthday.month=($month%12)+1 AND birthday.day<22)
+WITH DISTINCT friend, city, person
+OPTIONAL MATCH (friend)<-[:HAS_CREATOR]-(post:Post)
+WITH friend, city, collect(post) AS posts, person
+WITH friend, city, size(posts) AS postCount,
+     size([p IN posts WHERE (p)-[:HAS_TAG]->()<-[:HAS_INTEREST]-(person)]) AS commonPostCount
+RETURN friend.id AS personId, friend.firstName AS personFirstName,
+    friend.lastName AS personLastName,
+    commonPostCount - (postCount - commonPostCount) AS commonInterestScore,
+    friend.gender AS personGender, city.name AS personCityName
+ORDER BY commonInterestScore DESC, personId ASC LIMIT 10"""
+param_file = "interactive_10_param.txt"
+param_cols = ["personId", "month"]
+vus = [10, 50, 100]
+rank = 100
+
+[ldbc.ic11]
+cql = """MATCH (person:Person {id: $personId })-[:KNOWS]-(mid:Person)-[:KNOWS]-(friend:Person)
+WHERE not(person=friend)
+WITH DISTINCT friend
+MATCH (friend)-[workAt:WORK_AT]->(company:Organisation)-[:IS_LOCATED_IN]->(:Place {name: $countryName })
+WHERE workAt.workFrom < $workFromYear
+RETURN friend.id AS personId, friend.firstName AS personFirstName,
+    friend.lastName AS personLastName, company.name AS organizationName,
+    workAt.workFrom AS organizationWorkFromYear
+ORDER BY organizationWorkFromYear ASC, toInteger(personId) ASC, organizationName DESC
+LIMIT 10"""
+param_file = "interactive_11_param.txt"
+param_cols = ["personId", "countryName", "workFromYear"]
+vus = [10, 50, 100]
+rank = 110
+
+[ldbc.ic12]
+cql = """MATCH (tag:Tag)-[:HAS_TYPE|IS_SUBCLASS_OF*0..]->(baseTagClass:TagClass)
+WHERE tag.name = $tagClassName OR baseTagClass.name = $tagClassName
+WITH collect(tag.id) as tags
+MATCH (:Person {id: $personId })-[:KNOWS]-(friend:Person)<-[:HAS_CREATOR]-(comment:Comment)-[:REPLY_OF]->(:Post)-[:HAS_TAG]->(tag:Tag)
+WHERE tag.id in tags
+RETURN friend.id AS personId, friend.firstName AS personFirstName,
+    friend.lastName AS personLastName,
+    collect(DISTINCT tag.name) AS tagNames, count(DISTINCT comment) AS replyCount
+ORDER BY replyCount DESC, toInteger(personId) ASC LIMIT 20"""
+param_file = "interactive_12_param.txt"
+param_cols = ["personId", "tagClassName"]
+vus = [10, 50, 100]
+rank = 120
+
+[ldbc.ic13]
+cql = """MATCH (person1:Person {id: $person1Id}), (person2:Person {id: $person2Id}),
+    path = shortestPath((person1)-[:KNOWS*]-(person2))
+RETURN CASE path IS NULL WHEN true THEN -1 ELSE length(path) END AS shortestPathLength"""
+param_file = "interactive_13_param.txt"
+param_cols = ["person1Id", "person2Id"]
+vus = [10, 50, 100]
+rank = 130
+
+[ldbc.ic14]
+cql = """MATCH path = allShortestPaths((person1:Person { id: $person1Id })-[:KNOWS*0..]-(person2:Person { id: $person2Id }))
+WITH collect(path) as paths
+UNWIND paths as path
+WITH path, relationships(path) as rels_in_path
+WITH
+    [n in nodes(path) | n.id ] as personIdsInPath,
+    [r in rels_in_path |
+        reduce(w=0.0, v in [
+            (a:Person)<-[:HAS_CREATOR]-(:Comment)-[:REPLY_OF]->(:Post)-[:HAS_CREATOR]->(b:Person)
+            WHERE (a.id = startNode(r).id and b.id=endNode(r).id) OR (a.id=endNode(r).id and b.id=startNode(r).id) | 1.0] | w+v)
+    ] as weight1,
+    [r in rels_in_path |
+        reduce(w=0.0,v in [
+        (a:Person)<-[:HAS_CREATOR]-(:Comment)-[:REPLY_OF]->(:Comment)-[:HAS_CREATOR]->(b:Person)
+        WHERE (a.id = startNode(r).id and b.id=endNode(r).id) OR (a.id=endNode(r).id and b.id=startNode(r).id) | 0.5] | w+v)
+    ] as weight2
+WITH personIdsInPath, reduce(w=0.0,v in weight1| w+v) as w1, reduce(w=0.0,v in weight2| w+v) as w2
+RETURN personIdsInPath, (w1+w2) as pathWeight
+ORDER BY pathWeight desc"""
+param_file = "interactive_14_param.txt"
+param_cols = ["person1Id", "person2Id"]
+vus = [10, 50, 100]
+rank = 140
+
+# --- Short Read Queries (IS1-IS7) ---
+
+[ldbc.is1]
+cql = """MATCH (n:Person {id: $personId })-[:IS_LOCATED_IN]->(p:Place)
+RETURN n.firstName AS firstName, n.lastName AS lastName, n.birthday AS birthday,
+    n.locationIP AS locationIP, n.browserUsed AS browserUsed,
+    p.id AS cityId, n.gender AS gender, n.creationDate AS creationDate"""
+param_file = "interactive_1_param.txt"
+param_cols = ["personId"]
+vus = [50, 100, 200]
+rank = 201
+
+[ldbc.is2]
+cql = """MATCH (:Person {id: $personId})<-[:HAS_CREATOR]-(message)
+WITH message, message.id AS messageId, message.creationDate AS messageCreationDate
+ORDER BY messageCreationDate DESC, messageId ASC LIMIT 10
+MATCH (message)-[:REPLY_OF*0..]->(post:Post), (post)-[:HAS_CREATOR]->(person)
+RETURN messageId, coalesce(message.imageFile,message.content) AS messageContent,
+    messageCreationDate, post.id AS postId, person.id AS personId,
+    person.firstName AS personFirstName, person.lastName AS personLastName
+ORDER BY messageCreationDate DESC, messageId ASC"""
+param_file = "interactive_1_param.txt"
+param_cols = ["personId"]
+vus = [50, 100, 200]
+rank = 202
+
+[ldbc.is3]
+cql = """MATCH (n:Person {id: $personId })-[r:KNOWS]-(friend)
+RETURN friend.id AS personId, friend.firstName AS firstName,
+    friend.lastName AS lastName, r.creationDate AS friendshipCreationDate
+ORDER BY friendshipCreationDate DESC, toInteger(personId) ASC"""
+param_file = "interactive_1_param.txt"
+param_cols = ["personId"]
+vus = [50, 100, 200]
+rank = 203
+
+# --- Existing basic scenarios (keep for backward compatibility) ---
+
+[ldbc.step1]
+cql = "MATCH (n:Person {id: $id}) RETURN n"
+csv_path = "social_network/dynamic/person.csv"
+value_col = "id"
+vus = [50, 100, 200]
+rank = 500
+
+[ldbc.step2]
+cql = "MATCH (n:Person {id: $id})-[:KNOWS]->(m) RETURN COUNT(m)"
+csv_path = "social_network/dynamic/person.csv"
+value_col = "id"
+vus = [50, 100, 200]
+rank = 501
+
+[ldbc.step3]
+cql = "MATCH (n:Person {id: $id})-[:KNOWS*1..3]->(m:Person) RETURN m.firstName LIMIT 20"
+csv_path = "social_network/dynamic/person.csv"
+value_col = "id"
+vus = [50, 100]
+rank = 502
+
+[write.create_node]
+cql = "CREATE (n:Person {id: $pk, name: $name, age: $age}) RETURN n"
+is_insert = true
+batch_size = 1
+vus = [10, 50, 100]
+rank = 510

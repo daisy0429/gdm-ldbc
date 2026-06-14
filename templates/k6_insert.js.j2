@@ -1,0 +1,29 @@
+import cypher from 'k6/x/cypher'
+import { check } from 'k6';
+import { Trend } from 'k6/metrics';
+
+var latencyTrend = new Trend('latency', true);
+var responseTrend = new Trend('responseTime', true);
+var rowSizeTrend = new Trend('rowSize');
+
+const DbConfig = {
+    address: "{{ address }}",
+    httpPort: parseInt("{{ port }}"),
+    user: "{{ user }}",
+    password: "{{ password }}",
+    dbName: "{{ graph }}",
+    batchSize: 100,
+}
+
+export const Driver = cypher.Driver(DbConfig)
+
+export default function () {
+    for (let i = 0; i < 10; i++) {
+        Driver.appendCypher();
+    }
+    check(true, {'batch appended': true});
+}
+
+export function teardown() {
+    Driver.appendCypherDone();
+}

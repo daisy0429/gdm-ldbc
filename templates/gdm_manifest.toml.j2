@@ -1,0 +1,25 @@
+space = "{{ space }}"
+graph = "{{ graph }}"
+
+format = "csv"
+delimiter = "|"
+header = true
+charset = "utf8"
+
+{% for v in vertex_list %}
+[[vertices]]
+path = "{{ v.path }}"
+label = "{{ v.name }}"
+id = ["id"]
+properties = "*"
+{% endfor %}
+
+{% for e in edge_list %}
+[[edges]]
+path = "{{ e.path }}"
+label = "{{ e.name }}"
+columns = ["src", "dst"]
+src = { label = "{{ e.src_name | capitalize }}", id = [{ index = 0, name = "id" }] }
+dst = { label = "{{ e.dst_name | capitalize }}", id = [{ index = 1, name = "id" }] }
+properties = "*"
+{% endfor %}

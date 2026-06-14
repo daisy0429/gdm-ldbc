@@ -1,0 +1,8 @@
+[global]
+duration = "60s"
+warmup = "5s"
+cooldown = "5s"
+
+[threshold]
+latency_p99_ms = 1000
+error_rate_percent = 1.0
